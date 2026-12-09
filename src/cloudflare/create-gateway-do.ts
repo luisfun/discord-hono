@@ -1,6 +1,6 @@
 import type { GatewayDispatchEvents, GatewayDispatchPayload } from 'discord-api-types/v10'
 
-import { type createRest } from '../rest'
+import type { createRest } from '../rest'
 import { GatewayDO, type GatewayEnv } from './durable-object'
 
 //type GatewayEventHandler = (c: GatewayContext) => Promise<void> | void
@@ -10,9 +10,9 @@ interface GatewayContext<T extends GatewayDispatchEvents = GatewayDispatchEvents
   rest: ReturnType<typeof createRest>
 }
 
-interface GatewayEventHandler<T extends GatewayDispatchEvents = GatewayDispatchEvents> {
-  (c: GatewayContext<T>): Promise<void> | void
-}
+type GatewayEventHandler<T extends GatewayDispatchEvents = GatewayDispatchEvents> = (
+  c: GatewayContext<T>,
+) => Promise<void> | void
 
 /**
  * @beta

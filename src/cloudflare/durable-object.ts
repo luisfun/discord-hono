@@ -116,11 +116,11 @@ export abstract class GatewayDO<E extends GatewayEnv = GatewayEnv> extends Durab
   }
 
   /** Start or resume the Gateway; repeated calls are safe. */
-  async ensureConnected(): Promise<void> {
+  async login(): Promise<void> {
     if (this.#connecting) {
       await this.#connecting
       if (this.#stored.active) return
-      return this.ensureConnected()
+      return this.login()
     }
     const attempt = this.#ensureConnected()
     this.#connecting = attempt
@@ -169,7 +169,7 @@ export abstract class GatewayDO<E extends GatewayEnv = GatewayEnv> extends Durab
   }
 
   /** Stop reconnecting and close the active connection. */
-  async stop(): Promise<void> {
+  async logout(): Promise<void> {
     this.#disconnect()
     this.#stored.active = false
     this.#save()
@@ -412,6 +412,6 @@ export abstract class GatewayDO<E extends GatewayEnv = GatewayEnv> extends Durab
 
   /** Restore the connection after a disconnect or Durable Object restart. */
   override async alarm(): Promise<void> {
-    if (this.#stored.active) await this.ensureConnected()
+    if (this.#stored.active) await this.login()
   }
 }
