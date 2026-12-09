@@ -32,6 +32,9 @@ class MockSocket extends EventTarget {
 
 class TestGateway extends GatewayDO {
   events: GatewayContext[] = []
+  intents() {
+    return 513
+  }
   override on(c: GatewayContext): Promise<void> {
     this.events.push(c)
     return Promise.resolve()

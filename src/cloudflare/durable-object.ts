@@ -3,10 +3,13 @@
 // https://zenn.dev/chikina/articles/079141c0303df9
 // https://github.com/chikina-dev/discord-pdf-preview
 
+// eslint-disable no-bitwise
+
 import { DurableObject } from 'cloudflare:workers'
 import type { GatewayDispatchPayload } from 'discord-api-types/v10'
 
 import { createRest } from '../rest/rest'
+import type { DiscordEnv } from '../types'
 
 /** Bindings required by the single-shard Gateway. */
 export interface GatewayEnv {
@@ -75,6 +78,40 @@ const parsePayload = (raw: string): Payload => {
   return { op, d, s, t }
 }
 
+// https://docs.discord.com/developers/events/gateway#gateway-intents
+const gatewayIntentData = {
+  // oxlint-disable-next-line unicorn/prefer-math-trunc -- Bit flag at position 0.
+  GUILDS: 1 << 0,
+  GUILD_MEMBERS: 1 << 1,
+  GUILD_MODERATION: 1 << 2,
+  GUILD_EXPRESSIONS: 1 << 3,
+  GUILD_INTEGRATIONS: 1 << 4,
+  GUILD_WEBHOOKS: 1 << 5,
+  GUILD_INVITES: 1 << 6,
+  GUILD_VOICE_STATES: 1 << 7,
+  GUILD_PRESENCES: 1 << 8,
+  GUILD_MESSAGES: 1 << 9,
+  GUILD_MESSAGE_REACTIONS: 1 << 10,
+  GUILD_MESSAGE_TYPING: 1 << 11,
+  DIRECT_MESSAGES: 1 << 12,
+  DIRECT_MESSAGE_REACTIONS: 1 << 13,
+  DIRECT_MESSAGE_TYPING: 1 << 14,
+  MESSAGE_CONTENT: 1 << 15,
+  GUILD_SCHEDULED_EVENTS: 1 << 16,
+  AUTO_MODERATION_CONFIGURATION: 1 << 20,
+  AUTO_MODERATION_EXECUTION: 1 << 21,
+  GUILD_MESSAGE_POLLS: 1 << 24,
+  DIRECT_MESSAGE_POLLS: 1 << 25,
+} as const
+
+export type GatewayIntent = keyof typeof gatewayIntentData
+
+export const gatewayIntents = (...intents: GatewayIntent[]): number => {
+  let result = 0
+  for (const f of intents) result |= gatewayIntentData[f]
+  return result
+}
+
 /**
  * A single-shard Discord Gateway client running in a Cloudflare Durable Object.
  * Call `ensureConnected()` on its stub to start it.
@@ -96,6 +133,15 @@ export abstract class GatewayDO<E extends GatewayEnv = GatewayEnv> extends Durab
       ? JSON.parse(row.data)
       : { active: false, session: null, identifyAfter: 0, reconnectAt: 0, fatal: false, fingerprint: '' }
   }
+
+  /** Return the Discord environment configuration. */
+  // oxlint-disable-next-line class-methods-use-this -- GatewayDO requires an instance method.
+  discordEnv(_env: E): DiscordEnv {
+    return {}
+  }
+
+  /** Set the Gateway intents for this client. */
+  abstract intents(): number
 
   /** Handle a Discord Gateway dispatch event. */
   abstract on(c: GatewayContext<E>): Promise<void>
@@ -134,8 +180,8 @@ export abstract class GatewayDO<E extends GatewayEnv = GatewayEnv> extends Durab
   async #ensureConnected(): Promise<void> {
     const generation = this.#generation
     try {
-      const { DISCORD_TOKEN: token, DISCORD_GATEWAY_INTENTS: rawIntents } = this.env
-      const intents = typeof rawIntents === 'string' && rawIntents.trim() === '' ? Number.NaN : Number(rawIntents)
+      const token = this.discordEnv(this.env).TOKEN ?? this.env.DISCORD_TOKEN
+      const intents = this.intents()
       if (!token || !Number.isSafeInteger(intents) || intents < 0) {
         this.#stored.reconnectAt = Date.now() + 60_000
         this.#save()

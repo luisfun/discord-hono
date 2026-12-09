@@ -1,7 +1,8 @@
 import type { GatewayDispatchEvents, GatewayDispatchPayload } from 'discord-api-types/v10'
 
 import type { createRest } from '../rest'
-import { GatewayDO, type GatewayEnv } from './durable-object'
+import type { DiscordEnv } from '../types'
+import { GatewayDO, type GatewayEnv, type GatewayIntent, gatewayIntents } from './durable-object'
 
 //type GatewayEventHandler = (c: GatewayContext) => Promise<void> | void
 interface GatewayContext<T extends GatewayDispatchEvents = GatewayDispatchEvents, E extends GatewayEnv = GatewayEnv> {
@@ -18,7 +19,11 @@ type GatewayEventHandler<T extends GatewayDispatchEvents = GatewayDispatchEvents
  * @beta
  * Create a Gateway Durable Object with the specified intents.
  */
-export const createGatewayDO = (_intents: string[]) => {
+export const createGatewayDO = (
+  intents: GatewayIntent[],
+  // oxlint-disable-next-line typescript/method-signature-style
+  options?: { discordEnv?: (env: GatewayEnv) => DiscordEnv },
+) => {
   const map = new Map<GatewayDispatchEvents, GatewayEventHandler<any>>()
 
   return {
@@ -43,6 +48,14 @@ export const createGatewayDO = (_intents: string[]) => {
      */
     toDO(name = 'DiscordGateway'): new (ctx: DurableObjectState, env: GatewayEnv) => GatewayDO {
       const DiscordGateway = class extends GatewayDO {
+        // oxlint-disable-next-line class-methods-use-this -- GatewayDO requires an instance method.
+        override discordEnv(env: GatewayEnv) {
+          return options?.discordEnv?.(env) ?? {}
+        }
+        // oxlint-disable-next-line class-methods-use-this -- GatewayDO requires an instance method.
+        intents() {
+          return gatewayIntents(...intents)
+        }
         // oxlint-disable-next-line class-methods-use-this -- GatewayDO requires an instance method.
         async on(c: GatewayContext) {
           await map.get(c.gateway.t)?.(c)
