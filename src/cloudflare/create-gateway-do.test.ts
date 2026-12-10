@@ -22,7 +22,7 @@ describe('createGatewayDO', () => {
     const messages: string[] = []
     const ready = vi.fn()
     const Gateway = createGatewayDO(['GUILD_MESSAGES', 'MESSAGE_CONTENT'], {
-      discordEnv: env => ({ TOKEN: env.DISCORD_TOKEN }),
+      discordEnv: env => ({ TOKEN: (env as GatewayEnv).DISCORD_TOKEN }),
     })
       .on('MESSAGE_CREATE', async c => {
         expectTypeOf(c.gateway.d.content).toEqualTypeOf<string>()

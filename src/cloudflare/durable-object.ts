@@ -68,7 +68,7 @@ const parsePayload = (raw: string): Payload => {
  * A single-shard Discord Gateway client running in a Cloudflare Durable Object.
  * Call `login()` on its stub to start it.
  */
-export abstract class GatewayDO<E extends GatewayEnv = GatewayEnv> extends DurableObject<E> {
+export abstract class GatewayDO<E = Cloudflare.Env> extends DurableObject<E> {
   #socket: WebSocket | null = null
   #connecting: Promise<void> | null = null
   #generation = 0
@@ -132,7 +132,7 @@ export abstract class GatewayDO<E extends GatewayEnv = GatewayEnv> extends Durab
   async #ensureConnected(): Promise<void> {
     const generation = this.#generation
     try {
-      const token = this.discordEnv(this.env).TOKEN ?? this.env.DISCORD_TOKEN
+      const token = this.discordEnv(this.env).TOKEN ?? (this.env as GatewayEnv).DISCORD_TOKEN
       const intents = this.intents()
       if (!token || !Number.isSafeInteger(intents) || intents < 0) {
         this.#stored.reconnectAt = Date.now() + 60_000
@@ -362,7 +362,7 @@ export abstract class GatewayDO<E extends GatewayEnv = GatewayEnv> extends Durab
     if (payload.t === 'READY' || payload.t === 'RESUMED') this.#failures = 0
     this.#background(
       Promise.resolve().then(() => {
-        const rest = createRest(this.discordEnv(this.env).TOKEN ?? this.env.DISCORD_TOKEN)
+        const rest = createRest(this.discordEnv(this.env).TOKEN ?? (this.env as GatewayEnv).DISCORD_TOKEN)
         if (payload.t === 'MESSAGE_CREATE') {
           const gateway = payload as Extract<GatewayDispatchPayload, { t: 'MESSAGE_CREATE' }>
           return this.on({

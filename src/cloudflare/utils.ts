@@ -13,13 +13,10 @@ import type { CustomCallbackData, FileData, Simplify, TypedResponse } from '../t
 export type GatewayEvent = `${GatewayDispatchEvents}`
 
 export interface GatewayEnv {
-  DISCORD_TOKEN: string
+  DISCORD_TOKEN?: string
 }
 
-export type GatewayContext<
-  T extends GatewayEvent = GatewayEvent,
-  E extends GatewayEnv = GatewayEnv,
-> = T extends 'MESSAGE_CREATE'
+export type GatewayContext<T extends GatewayEvent = GatewayEvent, E = Cloudflare.Env> = T extends 'MESSAGE_CREATE'
   ? {
       gateway: Extract<GatewayDispatchPayload, { t: T }>
       env: E
