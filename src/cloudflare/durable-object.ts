@@ -1,7 +1,6 @@
 // Reference
 // https://github.com/dcartertwo/discord-gateway-cloudflare-do
 // https://zenn.dev/chikina/articles/079141c0303df9
-// https://github.com/chikina-dev/discord-pdf-preview
 
 import { DurableObject } from 'cloudflare:workers'
 import type { GatewayDispatchPayload } from 'discord-api-types/v10'
@@ -65,6 +64,7 @@ const parsePayload = (raw: string): Payload => {
 }
 
 /**
+ * @beta
  * A single-shard Discord Gateway client running in a Cloudflare Durable Object.
  * Call `login()` on its stub to start it.
  */
