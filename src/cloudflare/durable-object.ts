@@ -205,7 +205,7 @@ export abstract class GatewayDO<E = Cloudflare.Env> extends DurableObject<E> {
     )
       throw new Error('Invalid Gateway discovery response')
     const { remaining, reset_after: resetAfter } = info['session_start_limit']
-this.#stored.identifyAfter = Date.now() + (remaining === 0 ? resetAfter : 5000)
+    this.#stored.identifyAfter = Date.now() + (remaining === 0 ? resetAfter : 5000)
     this.#save()
     if (remaining > 0) return info['url']
     return undefined
