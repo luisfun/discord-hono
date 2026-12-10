@@ -319,4 +319,99 @@ describe('GatewayDO', () => {
     await flush()
     expect(socket.close).toHaveBeenCalledWith(4000, 'reconnecting')
   })
+
+  it('rejects missing credentials or invalid intents before gateway discovery', async () => {
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    const { bot, env } = setup()
+
+    env.DISCORD_TOKEN = ''
+    await expect(bot.login()).rejects.toThrow('Invalid Gateway token or intents')
+
+    env.DISCORD_TOKEN = 'test-token'
+    vi.spyOn(bot, 'intents').mockReturnValue(-1)
+    await expect(bot.login()).rejects.toThrow('Invalid Gateway token or intents')
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('stops reconnecting after gateway discovery rejects the token', async () => {
+    const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 401 }))
+    vi.stubGlobal('fetch', fetch)
+    const { bot, getAlarm, getStored } = setup()
+
+    await bot.login()
+    expect(JSON.parse(getStored() ?? '{}')).toMatchObject({ fatal: true })
+    expect(getAlarm()).toBeNull()
+
+    await bot.login()
+    expect(fetch).toHaveBeenCalledOnce()
+  })
+
+  it('honors the discovery retry-after value before trying again', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 429, headers: { 'retry-after': '10' } }))
+      .mockResolvedValueOnce(discovery(0))
+    vi.stubGlobal('fetch', fetch)
+    const { bot, getAlarm } = setup()
+
+    await bot.login()
+    expect(getAlarm()).toBe(1_010_000)
+    await bot.login()
+    expect(fetch).toHaveBeenCalledOnce()
+
+    vi.advanceTimersByTime(10_000)
+    await bot.login()
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('reconnects when the Gateway sends an invalid Hello or a non-text frame', async () => {
+    const socket = new MockSocket()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(discovery()).mockResolvedValueOnce(upgrade(socket)))
+    const { bot, flush } = setup()
+    await bot.login()
+
+    socket.message({ op: 10, d: { heartbeat_interval: 999 } })
+    await flush()
+    expect(socket.close).toHaveBeenCalledWith(4000, 'reconnecting')
+
+    const nextSocket = new MockSocket()
+    const fetch = vi.mocked(globalThis.fetch)
+    fetch.mockResolvedValueOnce(discovery()).mockResolvedValueOnce(upgrade(nextSocket))
+    vi.advanceTimersByTime(10_000)
+    await bot.login()
+    nextSocket.dispatchEvent(new MessageEvent('message', { data: new ArrayBuffer(0) }))
+    await flush()
+    expect(nextSocket.close).toHaveBeenCalledWith(4000, 'reconnecting')
+  })
+
+  it('responds to a heartbeat request and exposes the message response helper', async () => {
+    const socket = new MockSocket()
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(discovery())
+      .mockResolvedValueOnce(upgrade(socket))
+      .mockResolvedValueOnce(Response.json({ id: '456' }))
+    vi.stubGlobal('fetch', fetch)
+    const { bot, flush } = setup()
+    await bot.login()
+
+    socket.message({ op: 10, d: { heartbeat_interval: 30_000 } })
+    socket.message({ op: 1, d: null })
+    expect(socket.sent).toContainEqual({ op: 1, d: null })
+
+    socket.message({ op: 0, t: 'MESSAGE_CREATE', s: 1, d: { channel_id: '123' } })
+    await flush()
+    const event = bot.events.find(c => c.gateway.t === 'MESSAGE_CREATE')
+    if (!event) throw new Error('Expected a message event')
+    await (event as GatewayContext<'MESSAGE_CREATE'>).res({ content: 'reply' })
+
+    expect(fetch).toHaveBeenLastCalledWith(
+      'https://discord.com/api/v10/channels/123/messages',
+      expect.objectContaining({
+        body: JSON.stringify({ content: 'reply' }),
+        headers: expect.objectContaining({ Authorization: 'Bot test-token' }),
+      }),
+    )
+  })
 })

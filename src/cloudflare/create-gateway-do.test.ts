@@ -65,4 +65,26 @@ describe('createGatewayDO', () => {
     await bot.on({ gateway: readyGateway, env, rest })
     expect(ready).toHaveBeenCalledOnce()
   })
+
+  it('uses the last handler for an event and defaults to empty config', async () => {
+    const first = vi.fn()
+    const last = vi.fn()
+    const Gateway = createGatewayDO([]).on('READY', first).on('READY', last).toDO()
+    const ctx = {
+      storage: { sql: { exec: () => ({ toArray: () => [] }) } },
+    } as unknown as DurableObjectState
+    const env: GatewayEnv = { DISCORD_TOKEN: 'test-token' }
+    const bot = new Gateway(ctx, env)
+    const rest = createRest(env.DISCORD_TOKEN)
+
+    expect(bot.discordEnv(env)).toEqual({})
+    expect(bot.intents()).toBe(0)
+    await bot.on({ gateway: { op: 0, t: 'READY', s: 1, d: {} } as GatewayDispatchPayload, env, rest })
+
+    expect(first).not.toHaveBeenCalled()
+    expect(last).toHaveBeenCalledOnce()
+
+    await bot.on({ gateway: { op: 0, t: 'RESUMED', s: 2, d: undefined } as GatewayDispatchPayload, env, rest })
+    expect(last).toHaveBeenCalledOnce()
+  })
 })
