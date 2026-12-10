@@ -63,3 +63,4 @@ register(
 - [Hono](https://github.com/honojs/hono) - [MIT License](https://github.com/honojs/hono/blob/main/LICENSE)
 - [Discord App](https://github.com/discord/cloudflare-sample-app) - [MIT License](https://github.com/discord/cloudflare-sample-app/blob/main/LICENSE)
 - [Verify for Workers](https://gist.github.com/devsnek/77275f6e3f810a9545440931ed314dc1)
+- [Discord Gateway for Cloudflare](https://zenn.dev/chikina/articles/079141c0303df9)
