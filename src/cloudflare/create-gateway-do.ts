@@ -1,53 +1,50 @@
-import type { GatewayDispatchEvents, GatewayDispatchPayload } from 'discord-api-types/v10'
-
-import type { createRest } from '../rest'
 import type { DiscordEnv } from '../types'
-import { GatewayDO, type GatewayEnv, type GatewayIntent, gatewayIntents } from './durable-object'
+import { GatewayDO } from './durable-object'
+import { type GatewayContext, type GatewayEnv, type GatewayEvent, type GatewayIntent, gatewayIntents } from './utils'
 
-//type GatewayEventHandler = (c: GatewayContext) => Promise<void> | void
-interface GatewayContext<T extends GatewayDispatchEvents = GatewayDispatchEvents, E extends GatewayEnv = GatewayEnv> {
-  gateway: Extract<GatewayDispatchPayload, { t: T }>
-  env: E
-  rest: ReturnType<typeof createRest>
+type GatewayEventHandler<T extends GatewayEvent = GatewayEvent> = (c: GatewayContext<T>) => Promise<void> | void
+
+interface GatewayDOBuilder {
+  /**
+   * Register a handler for a Gateway dispatch event.
+   * @param t The type of the gateway dispatch event to handle
+   * @param handler The function to handle the specified event type
+   */
+  on<T extends GatewayEvent>(t: T, handler: GatewayEventHandler<T>): GatewayDOBuilder
+  /**
+   * Create a Gateway Durable Object class with the given constructor name.
+   * Export the returned class under the same name in the Worker module.
+   */
+  toDO(name?: string): new (ctx: DurableObjectState, env: GatewayEnv) => GatewayDO
 }
-
-type GatewayEventHandler<T extends GatewayDispatchEvents = GatewayDispatchEvents> = (
-  c: GatewayContext<T>,
-) => Promise<void> | void
 
 /**
  * @beta
  * Create a Gateway Durable Object with the specified intents.
+ * @example
+ * ```ts
+ * export const DiscordGateway = createGatewayDO(
+ *   ['GUILDS', 'GUILD_MESSAGES', 'MESSAGE_CONTENT'],
+ * ).on('MESSAGE_CREATE', async (c) => {
+ *   if (c.gateway.d.author.bot) return // Avoid reactions to self and BOTs
+ *   console.log(c.gateway.d.content)
+ * }).toDO()
+ * ```
  */
 export const createGatewayDO = (
   intents: GatewayIntent[],
   // oxlint-disable-next-line typescript/method-signature-style
   options?: { discordEnv?: (env: GatewayEnv) => DiscordEnv },
-) => {
-  const map = new Map<GatewayDispatchEvents, GatewayEventHandler<any>>()
+): GatewayDOBuilder => {
+  const map = new Map<GatewayEvent, GatewayEventHandler<any>>()
 
   return {
-    /**
-     * @param t The type of the gateway dispatch event to handle
-     * @param handler The function to handle the specified event type
-     * @example
-     * ```ts
-     * export createGatewayDO([]).on('MESSAGE_CREATE', async (c) => {
-     *   if (c.gateway.d.author.bot) return
-     *   // handle the message create event
-     *   console.log(c.gateway.d.content)
-     * })
-     * ```
-     */
-    on<T extends GatewayDispatchEvents>(t: T, handler: GatewayEventHandler<T>) {
+    on<T extends GatewayEvent>(t: T, handler: GatewayEventHandler<T>) {
       map.set(t, handler)
+      return this
     },
-    /**
-     * Create a Gateway Durable Object class with the given constructor name.
-     * Export the returned class under the same name in the Worker module.
-     */
-    toDO(name = 'DiscordGateway'): new (ctx: DurableObjectState, env: GatewayEnv) => GatewayDO {
-      const DiscordGateway = class extends GatewayDO {
+    toDO(): new (ctx: DurableObjectState, env: GatewayEnv) => GatewayDO {
+      return class extends GatewayDO {
         // oxlint-disable-next-line class-methods-use-this -- GatewayDO requires an instance method.
         override discordEnv(env: GatewayEnv) {
           return options?.discordEnv?.(env) ?? {}
@@ -61,8 +58,6 @@ export const createGatewayDO = (
           await map.get(c.gateway.t)?.(c)
         }
       }
-      Object.defineProperty(DiscordGateway, 'name', { value: name })
-      return DiscordGateway
     },
   }
 }

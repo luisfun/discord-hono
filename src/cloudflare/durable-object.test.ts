@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { GatewayDO } from './durable-object'
+import type { GatewayContext, GatewayEnv } from './utils'
+
 vi.mock('cloudflare:workers', () => ({
   DurableObject: class {
     ctx: unknown
@@ -10,8 +13,6 @@ vi.mock('cloudflare:workers', () => ({
     }
   },
 }))
-
-import { GatewayDO, type GatewayContext, type GatewayEnv } from './durable-object'
 
 class MockSocket extends EventTarget {
   sent: { op: number; d: unknown }[] = []
@@ -32,6 +33,7 @@ class MockSocket extends EventTarget {
 
 class TestGateway extends GatewayDO {
   events: GatewayContext[] = []
+  // oxlint-disable-next-line class-methods-use-this
   intents() {
     return 513
   }
@@ -65,7 +67,7 @@ const setup = (initial?: string) => {
     },
     waitUntil: (promise: Promise<unknown>) => pending.push(promise),
   }
-  const env: GatewayEnv = { DISCORD_TOKEN: 'test-token', DISCORD_GATEWAY_INTENTS: 513 }
+  const env: GatewayEnv = { DISCORD_TOKEN: 'test-token' }
   const bot = new TestGateway(ctx as unknown as DurableObjectState, env)
   const flush = async (): Promise<void> => {
     if (pending.length > 0) {
@@ -159,6 +161,30 @@ describe('GatewayDO', () => {
     expect(fetch).toHaveBeenLastCalledWith(
       'https://discord.com/api/v10/channels/123/messages',
       expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bot test-token' }) }),
+    )
+  })
+
+  it('uses the configured Discord token for both Gateway and REST', async () => {
+    const socket = new MockSocket()
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(discovery())
+      .mockResolvedValueOnce(upgrade(socket))
+      .mockResolvedValueOnce(Response.json({ id: '123' }))
+    vi.stubGlobal('fetch', fetch)
+    const { bot, flush } = setup()
+    vi.spyOn(bot, 'discordEnv').mockReturnValue({ TOKEN: 'mapped-token' })
+    await bot.login()
+    socket.message({ op: 10, d: { heartbeat_interval: 30_000 } })
+    socket.message({ op: 0, t: 'MESSAGE_CREATE', s: 1, d: { channel_id: '123' } })
+    await flush()
+    const [event] = bot.events
+    if (!event) throw new Error('Expected a Gateway event')
+    await event.rest('POST', '/channels/{channel.id}/messages', ['123'], { content: 'hello' })
+    expect(socket.sent[0]).toMatchObject({ op: 2, d: { token: 'mapped-token' } })
+    expect(fetch).toHaveBeenLastCalledWith(
+      'https://discord.com/api/v10/channels/123/messages',
+      expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bot mapped-token' }) }),
     )
   })
 
