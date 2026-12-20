@@ -5,8 +5,12 @@ import { Context } from './context'
 import { DiscordHono } from './discord-hono'
 import { honoMountOptions } from './helpers/hono-mount-options'
 
+const requestHeaders = {
+  'x-signature-ed25519': 'signature',
+  'x-signature-timestamp': 'timestamp',
+}
 const postRequest = (json: object): Request =>
-  new Request('https://example.com', { method: 'POST', body: JSON.stringify(json) })
+  new Request('https://example.com', { method: 'POST', body: JSON.stringify(json), headers: requestHeaders })
 
 describe('DiscordHono', () => {
   const env = { DISCORD_PUBLIC_KEY: 'test_public_key' }
@@ -63,6 +67,44 @@ describe('DiscordHono', () => {
     it("should throw an error if DISCORD_PUBLIC_KEY isn't set", async () => {
       const req = postRequest({})
       await expect(app.fetch(req)).rejects.toThrow()
+    })
+
+    it('should return 413 for an oversized body without verifying it', async () => {
+      const verify = vi.fn().mockResolvedValue(true)
+
+      // A body whose Content-Length exceeds the limit is refused up front.
+      const declared = new Request('https://example.com', {
+        method: 'POST',
+        body: 'x'.repeat(4096),
+        headers: { ...requestHeaders, 'content-length': '4096' },
+      })
+      const resDeclared = await new DiscordHono({ verify, maxBodySize: 1024 }).fetch(declared, env)
+      expect(resDeclared.status).toBe(413)
+
+      // A streamed body carries no Content-Length and is cut off by the running byte count.
+      const streamed = new Request('https://example.com', {
+        method: 'POST',
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('y'.repeat(4096)))
+            controller.close()
+          },
+        }),
+        headers: requestHeaders,
+        // @ts-expect-error: duplex is required by the runtime when streaming a request body
+        duplex: 'half',
+      })
+      const resStreamed = await new DiscordHono({ verify, maxBodySize: 1024 }).fetch(streamed, env)
+      expect(resStreamed.status).toBe(413)
+
+      // The signature is never checked when the body is rejected for size.
+      expect(verify).not.toHaveBeenCalled()
+    })
+
+    it('should accept a body within the configured limit', async () => {
+      const req = postRequest({ type: 1 })
+      const res = await new DiscordHono({ verify: vi.fn().mockResolvedValue(true), maxBodySize: 1024 }).fetch(req, env)
+      expect(res.status).toBe(200)
     })
 
     describe('Correct POST', () => {
@@ -137,6 +179,7 @@ describe('hono integration', () => {
     const req = new Request('http://localhost/interactions', {
       method: 'POST',
       body: JSON.stringify({ type: 2, data: { name: 'ping' } }),
+      headers: requestHeaders,
     })
     const res = await hono.request(req)
     expect(res.status).toBe(200)

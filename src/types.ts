@@ -168,8 +168,19 @@ export type Verify = (
   publicKey: string,
 ) => Promise<boolean> | boolean
 export interface InitOptions<E extends Env> {
+  /**
+   * @param verify When using [discord-interactions](https://github.com/discord/discord-interactions-js) or a similar package
+   */
   verify?: Verify
+  /**
+   * @param discordEnv When specifying Discord environment variables
+   */
   discordEnv?: DiscordEnv | ((env: E['Bindings'] | undefined) => DiscordEnv)
+  /**
+   * Defaults to 1024 * 1024 (1MB)
+   * @param maxBodySize When changing the maximum request body size
+   */
+  maxBodySize?: number
 }
 
 ////////// CronEvent //////////
