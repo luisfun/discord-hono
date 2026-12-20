@@ -16,11 +16,10 @@ const hex2bin: (hex: string) => Uint8Array<ArrayBuffer> =
 
 export const verify = async (
   body: string,
-  signature: string | null,
-  timestamp: string | null,
+  signature: string,
+  timestamp: string,
   publicKey: string,
 ): Promise<boolean> => {
-  if (!body || !signature || !timestamp) return false
   const subtle: SubtleCrypto | undefined = globalThis.crypto?.subtle
   if (!subtle) throw newError('verify', 'crypto')
   return await subtle.verify(

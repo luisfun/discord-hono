@@ -12,12 +12,6 @@ describe('verify', () => {
     vi.unstubAllGlobals()
   })
 
-  it('should return false if body, signature, or timestamp is missing', async () => {
-    expect(await verify(body, null, timestamp, publicKey)).toBe(false)
-    expect(await verify(body, signature, null, publicKey)).toBe(false)
-    expect(await verify('', signature, timestamp, publicKey)).toBe(false)
-  })
-
   it('should throw an error if crypto is undefined', async () => {
     vi.stubGlobal('crypto', undefined)
     await expect(verify(body, signature, timestamp, publicKey)).rejects.toThrow()
