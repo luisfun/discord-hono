@@ -1,5 +1,5 @@
 import type { RESTPostAPIApplicationCommandsJSONBody } from 'discord-api-types/v10'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vite-plus/test'
 
 import { makeSlashCommand } from '../builders'
 import { testCommandRequestBodyJson, testCommandRequestInit } from './request'

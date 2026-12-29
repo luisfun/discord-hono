@@ -237,7 +237,7 @@ export abstract class GatewayDO<E = Cloudflare.Env> extends DurableObject<E> {
       socket.addEventListener('message', event => {
         if (generation !== this.#generation) return
         try {
-          if (typeof event.data !== 'string') throw new Error('Unexpected Gateway frame')
+          if (typeof event.data !== 'string') throw new TypeError('Unexpected Gateway frame')
           const payload = parsePayload(event.data)
           switch (payload.op) {
             case 10: {
@@ -342,7 +342,7 @@ export abstract class GatewayDO<E = Cloudflare.Env> extends DurableObject<E> {
   }
 
   #dispatch(payload: Payload): void {
-    if (typeof payload.t !== 'string' || typeof payload.s !== 'number') throw new Error('Invalid Gateway dispatch')
+    if (typeof payload.t !== 'string' || typeof payload.s !== 'number') throw new TypeError('Invalid Gateway dispatch')
     if (payload.t === 'READY') {
       if (
         !isRecord(payload.d) ||
