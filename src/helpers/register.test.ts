@@ -1,4 +1,4 @@
-import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { $applications$_$commands, $applications$_$guilds$_$commands } from '../rest/rest-path'
 import { register } from './register'

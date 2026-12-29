@@ -7,7 +7,7 @@ import type {
 } from 'discord-api-types/v10'
 // oxlint-disable-next-line no-duplicate-imports : escape typetypetype
 import { Locale } from 'discord-api-types/v10'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vite-plus/test'
 
 import { Context } from './context'
 import { $interactions$_$_$callback, $webhooks$_$_$messages$original, createRest } from './rest'
@@ -241,9 +241,11 @@ describe('Context', () => {
       custom_value: 'modal-1',
       components: [
         {
+          id: 0,
           type: 1,
           components: [
             {
+              id: 0,
               type: 4,
               custom_id: 'input-1',
               value: 'input value',
@@ -269,8 +271,10 @@ describe('Context', () => {
       custom_value: 'modal-select-1',
       components: [
         {
+          id: 0,
           type: 18, // ComponentType.Label
           component: {
+            id: 0,
             type: 3, // ComponentType.StringSelect
             custom_id: 'color',
             values: ['red'],
@@ -289,8 +293,10 @@ describe('Context', () => {
       custom_value: 'modal-select-2',
       components: [
         {
+          id: 0,
           type: 18, // ComponentType.Label
           component: {
+            id: 0,
             type: 3, // ComponentType.StringSelect
             custom_id: 'colors',
             values: ['red', 'blue'],

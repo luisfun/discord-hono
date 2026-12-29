@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { verify } from './verify'
 
@@ -10,12 +10,6 @@ describe('verify', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
-  })
-
-  it('should return false if body, signature, or timestamp is missing', async () => {
-    expect(await verify(body, null, timestamp, publicKey)).toBe(false)
-    expect(await verify(body, signature, null, publicKey)).toBe(false)
-    expect(await verify('', signature, timestamp, publicKey)).toBe(false)
   })
 
   it('should throw an error if crypto is undefined', async () => {

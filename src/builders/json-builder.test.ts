@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { CUSTOM_ID_SEPARATOR } from '../utils'
 import { createJsonBuilder } from './json-builder'

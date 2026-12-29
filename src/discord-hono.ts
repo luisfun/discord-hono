@@ -40,9 +40,12 @@ type AnyHandler<E extends Env, N extends HandlerNumber> =
   N extends 5 ? ModalHandler<E> :
   never
 
+const statusResponse = (status: number) => new Response(null, { status })
+
 export class DiscordHono<E extends Env = Env> {
   #verify: Verify
   #discord: (env: DiscordEnvBindings | undefined) => DiscordEnv
+  #maxBodySize: number
   #map = new Map<string, AnyHandler<E, HandlerNumber>>()
   #set<N extends HandlerNumber>(num: N, key: string, value: AnyHandler<E, N>): this {
     const mapKey = `${num}:${key}`
@@ -61,7 +64,7 @@ export class DiscordHono<E extends Env = Env> {
    * @param options
    */
   constructor(options?: InitOptions<E>) {
-    this.#verify = options?.verify ?? verify
+    this.#verify = options?.verify ?? (verify as Verify)
     this.#discord = (env: DiscordEnvBindings | undefined): DiscordEnv => {
       const discordEnv =
         typeof options?.discordEnv === 'function'
@@ -74,6 +77,7 @@ export class DiscordHono<E extends Env = Env> {
         ...discordEnv,
       }
     }
+    this.#maxBodySize = options?.maxBodySize ?? 1024 * 1024 // 1MB
   }
 
   /**
@@ -141,18 +145,51 @@ export class DiscordHono<E extends Env = Env> {
       case 'GET':
         return new Response('Operational🔥')
       case 'POST': {
+        // validate
+        const signature = request.headers.get('x-signature-ed25519')
+        const timestamp = request.headers.get('x-signature-timestamp')
+        if (!request.body || !signature || !timestamp) return statusResponse(401)
         const discord = this.#discord(env)
         if (!discord.PUBLIC_KEY) throw newError('DiscordHono', 'DISCORD_PUBLIC_KEY')
-        const body = await request.text()
+
+        // body size check
+        const maxBodySize = this.#maxBodySize
+        const length = request.headers.get('content-length')
         if (
-          !(await this.#verify(
-            body,
-            request.headers.get('x-signature-ed25519'),
-            request.headers.get('x-signature-timestamp'),
-            discord.PUBLIC_KEY,
-          ))
+          length !== null &&
+          !request.headers.has('transfer-encoding') &&
+          /^\d+$/.test(length) &&
+          Number(length) > maxBodySize
         )
-          return new Response('Bad Request', { status: 401 })
+          return statusResponse(413)
+
+        const error413 = new Error('413')
+        let size = 0
+        const stream = request.body.pipeThrough(
+          new TransformStream<Uint8Array, Uint8Array>({
+            transform(chunk, controller) {
+              size += chunk.byteLength
+              if (size > maxBodySize) {
+                controller.error(error413)
+                return
+              }
+              controller.enqueue(chunk)
+            },
+          }),
+        )
+
+        let body = ''
+        try {
+          body = await new Response(stream).text()
+        } catch (error) {
+          if (error === error413) return statusResponse(413)
+          throw error
+        }
+
+        // verify
+        if (!(await this.#verify(body, signature, timestamp, discord.PUBLIC_KEY))) return statusResponse(401)
+
+        // parse
         const interaction: APIInteraction = JSON.parse(body)
         const key = (() => {
           switch (interaction.type) {
@@ -171,6 +208,8 @@ export class DiscordHono<E extends Env = Env> {
           }
           return ''
         })()
+
+        // handle
         switch (interaction.type) {
           case 1:
             return Response.json({ type: 1 } satisfies APIInteractionResponsePong)
@@ -187,7 +226,7 @@ export class DiscordHono<E extends Env = Env> {
         return Response.json({ error: 'Unknown Type' }, { status: 400 })
       }
     }
-    return new Response('Not Found', { status: 404 })
+    return statusResponse(404)
   }
 
   // Define as an arrow function like `fetch` to preserve the `this` binding.
