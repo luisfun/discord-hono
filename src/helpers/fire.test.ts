@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
 
 import { DiscordHono } from '../discord-hono'
 import type { FetchEventLike } from '../types'

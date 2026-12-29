@@ -1,5 +1,6 @@
 import { Hono } from 'hono'
-import { describe, expect, it, vi } from 'vitest'
+import { mount } from 'hono/mount'
+import { describe, expect, it, vi } from 'vite-plus/test'
 
 import { Context } from './context'
 import { DiscordHono } from './discord-hono'
@@ -175,7 +176,7 @@ describe('hono integration', () => {
       c.set('message', 'test')
       await next()
     })
-    hono.mount('/interactions', discord.fetch, honoMountOptions)
+    hono.all('/interactions', mount(discord.fetch, honoMountOptions))
     const req = new Request('http://localhost/interactions', {
       method: 'POST',
       body: JSON.stringify({ type: 2, data: { name: 'ping' } }),
